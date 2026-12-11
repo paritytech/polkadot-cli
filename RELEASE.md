@@ -31,7 +31,10 @@ Two workflows drive it:
    - once that PR is merged and no changesets remain, creates a **GitHub
      Release** for the new `vX.Y.Z` tag and dispatches `npm-release.yml`.
 
-2. **`.github/workflows/npm-release.yml`** runs on the release event. It builds,
+2. **`.github/workflows/npm-release.yml`** is dispatched by `release.yml` from
+   `main`, right after it tags `main`'s HEAD (its `on: release` trigger only
+   fires for releases created by hand). It refuses to run unless the checkout is
+   the tagged commit, then builds,
    `npm pack`s the tarball, uploads it as an artifact, and dispatches
    `paritytech/npm_publish_automation`'s `publish.yml`, passing this repo and the
    run id. That automation downloads the tarball and runs the real `npm publish`
@@ -40,15 +43,16 @@ Two workflows drive it:
 **A green `npm-release.yml` run only means the hand-off was dispatched.** Whether
 the version reached npm is decided in the automation's `publish.yml` run, and a
 failure there shows up nowhere in this repo. v1.25.1 got a GitHub Release and a
-green run here, but never reached npm, and nobody noticed for weeks.
+green run here, but never reached npm.
 
 ### Normal flow
 
 1. Open PRs with changesets attached.
 2. Merge them into `main`.
-3. Review and merge the auto-created **"chore: version packages"** PR. If no
-   trusted publisher has published yet, check the
-   [prerequisites](#prerequisites-one-time-org-setup) first.
+3. Review and merge the auto-created **"chore: version packages"** PR. Before
+   the first release after the switch to trusted publishing, or if the trusted
+   publisher was revoked or has expired, check the
+   [prerequisites](#prerequisites) first.
 4. The GitHub Release and the hand-off to the automation happen automatically.
    Watch both runs; the second one is the actual publish (it is named
    `Publish paritytech/polkadot-cli (<run id>)`):
@@ -72,12 +76,13 @@ Then re-run the hand-off from **the tag**, not from `main`:
 gh workflow run npm-release.yml --ref vX.Y.Z -f tag=vX.Y.Z
 ```
 
-The workflow packs whatever ref it is started from, so starting it from a `main`
-that has moved on would publish newer code under the old version number. Tags
-cut before the switch to trusted publishing carry a workflow without the
-`trusted_publishing` input and are rejected by the automation; ship their
-changes in a new release instead. The automation skips versions already on the registry,
-so a re-run is safe.
+The workflow packs whatever ref it is started from, so it stops if that is not
+the tagged commit: started from a `main` that has moved on, it would otherwise
+publish newer code under the old version number. Tags cut before the switch to
+trusted publishing carry a workflow without the `trusted_publishing` input;
+GitHub rejects their dispatch with a 422, which turns the run here red. Ship
+their changes in a new release instead. The automation skips versions already
+on the registry, so a re-run is safe.
 
 ## Pre-releases (betas)
 
@@ -100,7 +105,8 @@ dist-tag, so `latest` and normal installs are never touched.
 3. The snapshot version looks like `0.0.0-beta-<timestamp>`. Because it sorts
    below every real version, no `@latest` or semver-range install picks it up by
    accident. As with a normal release, a green run here only means the hand-off
-   happened: `npm view polkadot-cli dist-tags` must show it under `beta`. Install
+   happened: `npm view polkadot-cli dist-tags` must show it under the dist-tag
+   you passed (default `beta`). Install
    it explicitly:
 
    ```sh
@@ -111,7 +117,7 @@ dist-tag, so `latest` and normal installs are never touched.
 Nothing is committed back to the branch — the version bump only lives inside the
 CI run.
 
-## Prerequisites (one-time org setup)
+## Prerequisites
 
 For the automated flow to work, these must be in place (see the PR that
 introduced this flow for the checklist):
@@ -122,7 +128,14 @@ introduced this flow for the checklist):
   at the automation's `publish.yml`; the fields are in the
   [automation README](https://github.com/paritytech/npm_publish_automation#3-how-the-publish-authenticates-npm-trusted-publishing).
   A freshly created one expires unless it publishes within 48 hours, so set it
-  up right before a release, not ahead of time.
+  up right before a release, not ahead of time. An npm maintainer of
+  `polkadot-cli` with 2FA does this, with npm 11.15 or newer:
+
+  ```sh
+  npm trust github polkadot-cli \
+    --repository paritytech/npm_publish_automation \
+    --file publish.yml --environment npm-publish --allow-publish
+  ```
 - The org-level `NPM_PUBLISH_AUTOMATION_TOKEN` secret is available to this repo.
 - GitHub Actions is allowed to create pull requests (Settings → Actions →
   General → Workflow permissions).

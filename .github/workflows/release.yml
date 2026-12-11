@@ -8,7 +8,7 @@ name: Release
 #   2. Once that PR is merged and no changesets remain, creates a GitHub
 #      Release for the new version and dispatches npm-release.yml, which packs
 #      the tarball and hands the actual `npm publish` to
-#      paritytech/npm_publish_automation (the org-wide publishing account).
+#      paritytech/npm_publish_automation (the org-wide publishing path).
 #
 # The real publish never happens from this repo — see npm-release.yml.
 
