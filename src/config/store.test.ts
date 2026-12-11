@@ -15,7 +15,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { withDotHome } from "../test-helpers/with-dot-home.ts";
 import { saveAccounts } from "./accounts-store.ts";
-import { findChainName, loadConfig, resolveChain, saveConfig, writeFileAtomic } from "./store.ts";
+import {
+  findChainName,
+  getRpcMethodsPath,
+  loadConfig,
+  resolveChain,
+  saveConfig,
+  saveRpcMethods,
+  writeFileAtomic,
+} from "./store.ts";
 import type { Config } from "./types.ts";
 import { DEFAULT_CONFIG } from "./types.ts";
 
@@ -202,11 +210,10 @@ describe("loadConfig merge behavior", () => {
 
 // DOT_HOME env var behavior is exercised end-to-end by every subprocess
 // test via the runCli fixture (src/commands/__fixtures__/run-cli.ts), which
-// sets DOT_HOME to a per-test tmpdir. In-process mutation of
+// sets DOT_HOME to a per-test tmpdir. Unserialized in-process mutation of
 // process.env.DOT_HOME races against other tests under `bun test
-// --concurrent` (other tests in the suite read DOT_HOME via getConfigDir
-// from real production code paths), so we verify the behavior via
-// subprocess tests rather than in-process env mutation.
+// --concurrent`, so the tests below that need a config dir go through
+// withDotHome, which serializes them within this file.
 //
 // A dedicated subprocess-based DOT_HOME test lives in
 // src/config/dot-home.test.ts.
@@ -278,6 +285,20 @@ describe("writeFileAtomic", () => {
     }
   });
 
+  test("refuses to replace a read-only file and leaves it untouched", async () => {
+    const dir = await tmp();
+    try {
+      const path = join(dir, "config.json");
+      await writeFile(path, "old");
+      await chmod(path, 0o444);
+      await expect(writeFileAtomic(path, "new")).rejects.toThrow();
+      expect(await readFile(path, "utf-8")).toBe("old");
+      expect(await readdir(dir)).toEqual(["config.json"]);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
   test("writes through a symlink instead of replacing it", async () => {
     const dir = await tmp();
     try {
@@ -309,7 +330,9 @@ describe("config and accounts writes are atomic", () => {
     }
   });
 
-  test("parallel first runs on a fresh config dir all read a whole config", async () => {
+  // Same-process only: the torn read between separate `dot` processes cannot
+  // be provoked from one event loop. This covers the first-run seed path.
+  test("parallel loadConfig calls on a fresh config dir seed it without leftovers", async () => {
     const home = await mkdtemp(join(tmpdir(), "dot-atomic-home-"));
     try {
       await withDotHome(home, async () => {
@@ -317,6 +340,20 @@ describe("config and accounts writes are atomic", () => {
         for (const c of configs)
           expect(Object.keys(c.chains)).toEqual(Object.keys(DEFAULT_CONFIG.chains));
         expect(await readdir(home)).toEqual(["config.json"]);
+      });
+    } finally {
+      await rm(home, { recursive: true, force: true });
+    }
+  });
+
+  test("saveRpcMethods replaces the cache file instead of rewriting it in place", async () => {
+    const home = await mkdtemp(join(tmpdir(), "dot-atomic-home-"));
+    try {
+      await withDotHome(home, async () => {
+        await saveRpcMethods("polkadot", ["system_health"], 1);
+        const before = await stat(getRpcMethodsPath("polkadot"));
+        await saveRpcMethods("polkadot", ["system_health"], 1);
+        expect((await stat(getRpcMethodsPath("polkadot"))).ino).not.toBe(before.ino);
       });
     } finally {
       await rm(home, { recursive: true, force: true });
