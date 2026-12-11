@@ -1,5 +1,21 @@
 import { describe, expect, test } from "bun:test";
-import { findChainName, resolveChain } from "./store.ts";
+import {
+  chmod,
+  lstat,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { withDotHome } from "../test-helpers/with-dot-home.ts";
+import { saveAccounts } from "./accounts-store.ts";
+import { findChainName, loadConfig, resolveChain, saveConfig, writeFileAtomic } from "./store.ts";
 import type { Config } from "./types.ts";
 import { DEFAULT_CONFIG } from "./types.ts";
 
@@ -194,3 +210,130 @@ describe("loadConfig merge behavior", () => {
 //
 // A dedicated subprocess-based DOT_HOME test lives in
 // src/config/dot-home.test.ts.
+
+// ---------------------------------------------------------------------------
+// Atomic writes. Several `dot` processes may share one config dir (e.g. a
+// script running commands in parallel on a fresh install), so a reader must
+// never see a file half-written by another process.
+// ---------------------------------------------------------------------------
+
+describe("writeFileAtomic", () => {
+  async function tmp(): Promise<string> {
+    return await mkdtemp(join(tmpdir(), "dot-atomic-"));
+  }
+
+  test("replaces the file instead of truncating it in place", async () => {
+    const dir = await tmp();
+    try {
+      const path = join(dir, "config.json");
+      await writeFile(path, "old");
+      const before = await stat(path);
+      await writeFileAtomic(path, "new");
+      // A new inode means the old content was never truncated: a reader that
+      // opened the old file keeps reading it whole.
+      expect((await stat(path)).ino).not.toBe(before.ino);
+      expect(await readFile(path, "utf-8")).toBe("new");
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("concurrent writers to the same path do not collide on the temp file", async () => {
+    const dir = await tmp();
+    try {
+      const path = join(dir, "config.json");
+      const payloads = Array.from({ length: 20 }, (_, i) => `payload-${i}`);
+      await Promise.all(payloads.map((p) => writeFileAtomic(path, p)));
+      expect(payloads).toContain(await readFile(path, "utf-8"));
+      expect(await readdir(dir)).toEqual(["config.json"]);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("a failed rename leaves no temp file behind", async () => {
+    const dir = await tmp();
+    try {
+      // Renaming a file onto a non-empty directory fails after the temp file
+      // has been written.
+      const path = join(dir, "target");
+      await mkdir(join(path, "child"), { recursive: true });
+      await expect(writeFileAtomic(path, "data")).rejects.toThrow();
+      expect(await readdir(dir)).toEqual(["target"]);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("keeps the permissions of the file it replaces", async () => {
+    const dir = await tmp();
+    try {
+      const path = join(dir, "accounts.json");
+      await writeFile(path, "old");
+      await chmod(path, 0o600);
+      await writeFileAtomic(path, "new");
+      expect((await stat(path)).mode & 0o777).toBe(0o600);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("writes through a symlink instead of replacing it", async () => {
+    const dir = await tmp();
+    try {
+      const real = join(dir, "real.json");
+      const link = join(dir, "config.json");
+      await writeFile(real, "old");
+      await symlink(real, link);
+      await writeFileAtomic(link, "new");
+      expect((await lstat(link)).isSymbolicLink()).toBe(true);
+      expect(await readFile(real, "utf-8")).toBe("new");
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("config and accounts writes are atomic", () => {
+  test("saveConfig replaces config.json instead of rewriting it in place", async () => {
+    const home = await mkdtemp(join(tmpdir(), "dot-atomic-home-"));
+    try {
+      await withDotHome(home, async () => {
+        await loadConfig(); // seeds config.json on first run
+        const before = await stat(join(home, "config.json"));
+        await saveConfig(DEFAULT_CONFIG);
+        expect((await stat(join(home, "config.json"))).ino).not.toBe(before.ino);
+      });
+    } finally {
+      await rm(home, { recursive: true, force: true });
+    }
+  });
+
+  test("parallel first runs on a fresh config dir all read a whole config", async () => {
+    const home = await mkdtemp(join(tmpdir(), "dot-atomic-home-"));
+    try {
+      await withDotHome(home, async () => {
+        const configs = await Promise.all(Array.from({ length: 20 }, () => loadConfig()));
+        for (const c of configs)
+          expect(Object.keys(c.chains)).toEqual(Object.keys(DEFAULT_CONFIG.chains));
+        expect(await readdir(home)).toEqual(["config.json"]);
+      });
+    } finally {
+      await rm(home, { recursive: true, force: true });
+    }
+  });
+
+  test("saveAccounts replaces accounts.json instead of rewriting it in place", async () => {
+    const home = await mkdtemp(join(tmpdir(), "dot-atomic-home-"));
+    try {
+      await withDotHome(home, async () => {
+        await saveAccounts({ accounts: [] });
+        const before = await stat(join(home, "accounts.json"));
+        await saveAccounts({ accounts: [] });
+        expect((await stat(join(home, "accounts.json"))).ino).not.toBe(before.ino);
+      });
+    } finally {
+      await rm(home, { recursive: true, force: true });
+    }
+  });
+});
