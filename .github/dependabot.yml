@@ -14,11 +14,15 @@ updates:
           - minor
           - patch
 
+  # Minor and patch bumps of actions land in one PR. A new major comes on its
+  # own: the release workflows do not run in PR CI, so each one needs a read of
+  # its release notes.
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
     groups:
       github-actions:
-        patterns:
-          - "*"
+        update-types:
+          - minor
+          - patch
