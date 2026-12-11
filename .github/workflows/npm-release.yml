@@ -1,8 +1,8 @@
 name: NPM Release
 
 # Builds and packs the package, then hands the actual `npm publish` to
-# paritytech/npm_publish_automation, which publishes as the org-wide
-# `paritytech` npm account. This repo never runs `npm publish` itself.
+# paritytech/npm_publish_automation, which publishes via npm trusted publishing
+# (see RELEASE.md). This repo never runs `npm publish` itself.
 #
 # Triggered by release.yml (which creates the GitHub Release and dispatches
 # this workflow) or manually via workflow_dispatch with a tag input — handy to
@@ -66,6 +66,6 @@ jobs:
         with:
           route: POST /repos/paritytech/npm_publish_automation/actions/workflows/publish.yml/dispatches
           ref: main
-          inputs: '${{ format(''{{ "repo": "{0}", "run_id": "{1}" }}'', github.repository, github.run_id) }}'
+          inputs: '${{ format(''{{ "repo": "{0}", "run_id": "{1}", "trusted_publishing": "yes" }}'', github.repository, github.run_id) }}'
         env:
           GITHUB_TOKEN: ${{ secrets.NPM_PUBLISH_AUTOMATION_TOKEN }}

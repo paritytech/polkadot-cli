@@ -4,7 +4,7 @@ name: Beta Release
 # so a feature can be tested in the wild before a real `main` release.
 #
 # Same company publishing path as npm-release.yml: the actual `npm publish` runs
-# in paritytech/npm_publish_automation as the org `paritytech-ci` account. The
+# in paritytech/npm_publish_automation via npm trusted publishing. The
 # only difference is `npm_tag` — snapshot versions go out under `--tag beta`
 # (never `latest`), so normal installs are unaffected.
 #
@@ -64,6 +64,6 @@ jobs:
         with:
           route: POST /repos/paritytech/npm_publish_automation/actions/workflows/publish.yml/dispatches
           ref: main
-          inputs: '${{ format(''{{ "repo": "{0}", "run_id": "{1}", "npm_tag": "{2}" }}'', github.repository, github.run_id, inputs.tag) }}'
+          inputs: '${{ format(''{{ "repo": "{0}", "run_id": "{1}", "npm_tag": "{2}", "trusted_publishing": "yes" }}'', github.repository, github.run_id, inputs.tag) }}'
         env:
           GITHUB_TOKEN: ${{ secrets.NPM_PUBLISH_AUTOMATION_TOKEN }}
