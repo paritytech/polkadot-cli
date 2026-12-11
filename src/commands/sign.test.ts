@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { verify } from "@scure/sr25519";
+import { fromSs58 } from "../core/accounts.ts";
 import { runCli, TEST_MNEMONIC } from "./__fixtures__/run-cli.ts";
 
 const SIG_HEX_PATTERN = /0x[0-9a-f]{128}/;
@@ -105,6 +107,24 @@ describe("dot sign", () => {
   });
 
   // Input source tests
+
+  test("signature verifies against the public key of the signer", async () => {
+    const { stdout, exitCode } = await runCli([
+      "sign",
+      "0xdeadbeef",
+      "--from",
+      "alice",
+      "--output",
+      "json",
+    ]);
+    expect(exitCode).toBe(0);
+    const signature = Buffer.from(JSON.parse(stdout).signature.slice(2), "hex");
+    const message = Buffer.from("deadbeef", "hex");
+    const alice = fromSs58("5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY");
+    const bob = fromSs58("5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty");
+    expect(verify(message, signature, alice)).toBe(true);
+    expect(verify(message, signature, bob)).toBe(false);
+  });
 
   test("different accounts produce different signatures", async () => {
     const alice = await runCli(["sign", "hello", "--from", "alice", "--output", "json"]);

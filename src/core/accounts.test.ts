@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { DEV_PHRASE } from "@polkadot-labs/hdkd-helpers";
 import { getPublicKey, sign, verify } from "@scure/sr25519";
 import { TEST_MNEMONIC } from "../commands/__fixtures__/run-cli.ts";
 import type { StoredAccount } from "../config/accounts-types.ts";
@@ -349,6 +350,18 @@ describe("derivation paths", () => {
     const hardHard = importAccount(TEST_MNEMONIC, "//a//b");
     const hardSoft = importAccount(TEST_MNEMONIC, "//a/b");
     expect(publicKeyToHex(hardHard.publicKey)).not.toBe(publicKeyToHex(hardSoft.publicKey));
+  });
+
+  // Known vectors for soft junctions, cross-checked against @polkadot/keyring.
+  // Hard paths are pinned through the dev accounts above; without these a
+  // dependency bump that changed soft derivation would pass unnoticed.
+  test("soft derivation matches known addresses", () => {
+    expect(toSs58(importAccount(DEV_PHRASE, "//Alice/stash").publicKey)).toBe(
+      "5DZnGRAr28KP4GvbuxW2cBNo9Aodcm4QKUMj3Zqj67YjYStr",
+    );
+    expect(toSs58(importAccount(DEV_PHRASE, "/1/2/3").publicKey)).toBe(
+      "5HZFQ8gunFYp2VmNSG3qX4aHm9Z3ienJDKGWmz9jeKSn4vF3",
+    );
   });
 
   test("importAccount with //polkadot//0/wallet produces 32-byte key", () => {
