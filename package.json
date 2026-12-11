@@ -57,9 +57,5 @@
     "@polkadot-api/metadata-compatibility": "^0.7.3",
     "@types/bun": "^1.4.5",
     "husky": "^9.1.7"
-  },
-  "overrides": {
-    "ws": "^8.23.0",
-    "picomatch": "^4.0.4"
   }
 }
