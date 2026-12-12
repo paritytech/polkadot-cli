@@ -22,11 +22,11 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: oven-sh/setup-bun@v2
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
 
@@ -71,13 +71,13 @@ jobs:
           mv *.tgz packs/
           ls -ltr packs
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: packages-${{ github.sha }}
           path: packs
 
       - name: Trigger npm_publish_automation
-        uses: octokit/request-action@v2.x
+        uses: octokit/request-action@v3.x
         with:
           route: POST /repos/paritytech/npm_publish_automation/actions/workflows/publish.yml/dispatches
           ref: main
