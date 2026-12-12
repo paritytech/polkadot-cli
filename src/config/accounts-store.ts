@@ -1,7 +1,7 @@
-import { access, mkdir, readFile, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { AccountsFile, StoredAccount } from "./accounts-types.ts";
-import { getConfigDir } from "./store.ts";
+import { getConfigDir, writeFileAtomic } from "./store.ts";
 
 export function getAccountsPath(): string {
   return join(getConfigDir(), "accounts.json");
@@ -32,7 +32,7 @@ export async function loadAccounts(): Promise<AccountsFile> {
 
 export async function saveAccounts(file: AccountsFile): Promise<void> {
   await ensureDir(getConfigDir());
-  await writeFile(getAccountsPath(), `${JSON.stringify(file, null, 2)}\n`);
+  await writeFileAtomic(getAccountsPath(), `${JSON.stringify(file, null, 2)}\n`);
 }
 
 export function findAccount(file: AccountsFile, name: string): StoredAccount | undefined {
