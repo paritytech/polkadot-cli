@@ -1,4 +1,6 @@
-import { access, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { constants } from "node:fs";
+import { access, mkdir, open, readFile, realpath, rename, rm, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { CliError } from "../utils/errors.ts";
@@ -110,7 +112,7 @@ export async function loadConfig(): Promise<Config> {
 
 export async function saveConfig(config: Config): Promise<void> {
   await ensureDir(getConfigDir());
-  await writeFile(getConfigPath(), `${JSON.stringify(config, null, 2)}\n`);
+  await writeFileAtomic(getConfigPath(), `${JSON.stringify(config, null, 2)}\n`);
 }
 
 /**
@@ -138,12 +140,45 @@ export async function loadMetadata(chainName: string): Promise<Uint8Array | null
   return null;
 }
 
-// Write-then-rename so a crash mid-write never leaves a truncated blob, and a
-// concurrent reader sees either the old cache or the new one, never a mix.
-async function writeFileAtomic(path: string, data: Uint8Array | string): Promise<void> {
-  const tmp = `${path}.tmp-${process.pid}`;
-  await writeFile(tmp, data);
-  await rename(tmp, path);
+/**
+ * Write-then-rename so a crash mid-write never leaves a truncated file, and a
+ * concurrent reader (another `dot` process) sees either the old content or
+ * the new, never a partial one. The temp name is unique per call, so parallel
+ * writers never share a temp file. A symlinked target is written through, and
+ * the replaced file's permissions are kept (accounts.json may hold secrets):
+ * the temp file is created with them, so the content is never readable more
+ * widely than the file it replaces. A read-only target is refused, as an
+ * in-place write would be.
+ *
+ * Differences from an in-place write that remain: the file gets a new inode
+ * (hardlinks are broken, the owner becomes the writing user) and a dangling
+ * symlink is replaced by a regular file.
+ */
+export async function writeFileAtomic(path: string, data: Uint8Array | string): Promise<void> {
+  const target = await realpath(path).catch(() => path);
+  const mode = await stat(target).then(
+    (s) => s.mode & 0o777,
+    () => undefined,
+  );
+  if (mode !== undefined) await access(target, constants.W_OK);
+  const tmp = `${target}.tmp-${process.pid}-${randomUUID()}`;
+  try {
+    const file = await open(tmp, "wx", mode ?? 0o666);
+    try {
+      await file.writeFile(data);
+      // The umask may have cleared bits the replaced file had.
+      if (mode !== undefined) await file.chmod(mode);
+      // Flush before the rename, or a crash shortly after could leave the
+      // new name pointing at an empty file.
+      await file.sync();
+    } finally {
+      await file.close();
+    }
+    await rename(tmp, target);
+  } catch (err) {
+    await rm(tmp, { force: true });
+    throw err;
+  }
 }
 
 export async function saveMetadata(
@@ -206,7 +241,7 @@ export async function saveRpcMethods(
     version,
     fetchedAt: new Date().toISOString(),
   };
-  await writeFile(getRpcMethodsPath(chainName), `${JSON.stringify(cache, null, 2)}\n`);
+  await writeFileAtomic(getRpcMethodsPath(chainName), `${JSON.stringify(cache, null, 2)}\n`);
 }
 
 export async function removeChainData(chainName: string): Promise<void> {
