@@ -1,12 +1,13 @@
 name: NPM Release
 
 # Builds and packs the package, then hands the actual `npm publish` to
-# paritytech/npm_publish_automation, which publishes as the org-wide
-# `paritytech` npm account. This repo never runs `npm publish` itself.
+# paritytech/npm_publish_automation, which publishes via npm trusted publishing
+# (see RELEASE.md). This repo never runs `npm publish` itself.
 #
 # Triggered by release.yml (which creates the GitHub Release and dispatches
 # this workflow) or manually via workflow_dispatch with a tag input — handy to
-# re-run a publish after a transient failure without cutting a new tag.
+# re-run a publish after a transient failure without cutting a new tag. A manual
+# run must be started from the tag ref (`--ref vX.Y.Z`), see RELEASE.md.
 
 on:
   release:
@@ -28,6 +29,20 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+
+      # The tarball is built from the ref this run checked out, while its
+      # version number comes from the tag. Stop unless the two are the same
+      # commit, so a run started from a main that has moved on cannot publish
+      # newer code under an old version.
+      - name: Check that the checkout is the tagged commit
+        env:
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          git fetch --depth=1 origin "refs/tags/${TAG}:refs/tags/${TAG}"
+          if [ "$(git rev-parse HEAD)" != "$(git rev-parse "$TAG^{commit}")" ]; then
+            echo "::error::HEAD is not the commit tagged $TAG. Re-run from the tag: gh workflow run npm-release.yml --ref $TAG -f tag=$TAG"
+            exit 1
+          fi
 
       - name: Set version from release tag
         run: |
@@ -66,6 +81,6 @@ jobs:
         with:
           route: POST /repos/paritytech/npm_publish_automation/actions/workflows/publish.yml/dispatches
           ref: main
-          inputs: '${{ format(''{{ "repo": "{0}", "run_id": "{1}" }}'', github.repository, github.run_id) }}'
+          inputs: '${{ format(''{{ "repo": "{0}", "run_id": "{1}", "trusted_publishing": "yes" }}'', github.repository, github.run_id) }}'
         env:
           GITHUB_TOKEN: ${{ secrets.NPM_PUBLISH_AUTOMATION_TOKEN }}
