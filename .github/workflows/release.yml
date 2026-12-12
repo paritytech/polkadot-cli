@@ -37,7 +37,7 @@ jobs:
 
       - run: bun install --frozen-lockfile
 
-      - uses: changesets/action@v1
+      - uses: changesets/action@v2
         id: changesets
         with:
           version: bun run version
