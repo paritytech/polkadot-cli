@@ -1,5 +1,13 @@
 # polkadot-cli
 
+## 1.25.2
+
+### Patch Changes
+
+- 3e17989: Running several `dot` commands in parallel on a fresh install no longer fails now and then with "Unexpected end of JSON input". The config and accounts files are now written in one step, so another `dot` process never reads a half-written file.
+- c23b3fe: Refresh dependencies to their latest patch and minor releases (polkadot-api 3.3.1, `@scure/sr25519` 2.5, `@noble/hashes` 2.5).
+- bcbc2ef: Update all dependencies to their latest versions, including polkadot-api 3.3, `@scure/sr25519` 2.x and the `@polkadot-labs/hdkd` packages.
+
 ## 1.25.1
 
 ### Patch Changes
