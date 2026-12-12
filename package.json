@@ -38,27 +38,24 @@
     "url": "git+https://github.com/paritytech/polkadot-cli.git"
   },
   "dependencies": {
-    "@noble/hashes": "^2.4.0",
-    "@polkadot-api/metadata-builders": "^0.15.2",
-    "@polkadot-api/substrate-bindings": "^0.21.2",
+    "@noble/hashes": "^2.5.0",
+    "@polkadot-api/metadata-builders": "^0.15.3",
+    "@polkadot-api/substrate-bindings": "^0.21.3",
     "@polkadot-api/substrate-client": "^0.7.0",
-    "@polkadot-api/view-builder": "^0.6.2",
-    "@polkadot-labs/hdkd": "^0.0.32",
-    "@polkadot-labs/hdkd-helpers": "^0.0.34",
-    "@scure/sr25519": "^2.4.0",
-    "cac": "^7.1.0",
-    "polkadot-api": "^3.3.0",
+    "@polkadot-api/view-builder": "^0.6.3",
+    "@polkadot-labs/hdkd": "^0.0.33",
+    "@polkadot-labs/hdkd-helpers": "^0.0.35",
+    "@scure/sr25519": "^2.5.0",
+    "cac": "^7.1.1",
+    "polkadot-api": "^3.3.1",
     "verifiablejs": "1.6.0",
     "yaml": "^2.9.1"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.2",
-    "@changesets/cli": "^3.0.3",
-    "@polkadot-api/metadata-compatibility": "^0.7.2",
-    "@types/bun": "^1.4.4",
+    "@biomejs/biome": "^2.6.10",
+    "@changesets/cli": "^3.1.0",
+    "@polkadot-api/metadata-compatibility": "^0.7.3",
+    "@types/bun": "^1.4.5",
     "husky": "^9.1.7"
-  },
-  "overrides": {
-    "ws": "^8.21.3"
   }
 }
