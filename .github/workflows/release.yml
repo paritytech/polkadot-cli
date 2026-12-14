@@ -37,18 +37,15 @@ jobs:
 
       - run: bun install --frozen-lockfile
 
-      - uses: changesets/action@v1
+      - uses: changesets/action@v2
         id: changesets
         with:
-          version: bun run version
-          commit: "chore: version packages"
-          title: "chore: version packages"
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          HUSKY: "0"
+          version-script: bun run version
+          commit-message: "chore: version packages"
+          pr-title: "chore: version packages"
 
       - name: Create GitHub Release
-        if: steps.changesets.outputs.hasChangesets == 'false'
+        if: steps.changesets.outputs.has-changesets == 'false'
         uses: actions/github-script@v9
         with:
           script: |
