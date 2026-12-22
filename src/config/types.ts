@@ -24,7 +24,6 @@ export const DEFAULT_CONFIG: Config = {
         "wss://rpc-polkadot.stakeworld.io",
         "wss://polkadot-rpc.publicnode.com",
         "wss://polkadot.api.onfinality.io/public-ws",
-        "wss://rpc.interweb-it.com/polkadot",
         "wss://spectrum-03.simplystaking.xyz/cG9sa2Fkb3QtMDMtOTFkMmYwZGYtcG9sa2Fkb3Q/LjwBJpV3dIKyWQ/polkadot/mainnet/",
         // Parity's own endpoint stays the last-resort fallback so the default
         // path favours independent providers.
@@ -63,7 +62,6 @@ export const DEFAULT_CONFIG: Config = {
       rpc: [
         "wss://bulletin-rpc.polkadot.io",
         "wss://rpc-bulletin.luckyfriday.io",
-        "wss://rpc.interweb-it.com/bulletin-polkadot",
         "wss://spectrum-03.simplystaking.xyz/cG9sa2Fkb3QtMDMtOTFkMmYwZGYtcG9sa2Fkb3Q/9QbAeudedsupNA/polkadotbulletin/mainnet/",
       ],
       relay: "polkadot",
@@ -112,7 +110,6 @@ export const DEFAULT_CONFIG: Config = {
         "wss://paseo-rpc.n.dwellir.com",
         "wss://rpc-paseo.stakeworld.io",
         "wss://paseo-v2.rpc.turboflakes.io",
-        "wss://rpc.interweb-it.com/paseo",
       ],
     },
     "paseo-asset-hub": {
@@ -135,7 +132,6 @@ export const DEFAULT_CONFIG: Config = {
       rpc: [
         "wss://people-paseo.gatotech.network",
         "wss://people-paseo.rotko.net",
-        "wss://rpc.interweb-it.com/people-paseo",
       ],
       relay: "paseo",
       parachainId: 1004,
